@@ -1,0 +1,8 @@
+<!DOCTYPE html><meta charset=utf-8><style>body{margin:0;background:#777}canvas{display:block}</style><link rel=stylesheet href="../css/fonts.css"><script type="importmap">{"imports":{"three":"../vendor/three.module.min.js"}}</script>
+<script type="module">
+import {Stage} from '../js/stage.js'; import {Garage} from '../js/garage.js'; import * as SV from '../js/save.js'; import {defaultRider} from '../js/rider.js';
+const Q=new URLSearchParams(location.search),g=(k,d)=>Q.get(k)??d; try{ await document.fonts.load('800 40px "Saira Condensed"').catch(()=>{});
+const st=new Stage(document.body,'high'),G=new Garage(st); if(Q.get('team')) G.room({name:'Tatra Racing',color:'#1457c8'}); const b=SV.newBike(g('b','KTM-450SXF')); b.mud=+g('mud',0); if(Q.get('u')) for(const k of ['engine','exhaust','ecu','susp','brakes','wheels','tyres','gearbox']) b.upg[k]=+Q.get('u'); G.show(b); G.rider(defaultRider()); G.enter(); G.setView(g('v','home')); if(Q.get('yaw')) G.yaw=+Q.get('yaw'); for(let i=0;i<90;i++) G.update(1/30);
+if(Q.get('spray')){ G.spraying=true; const d0=G.dirt; for(let i=0;i<60;i++){ G.spray(-.3+(i%20)*.03,-.3+(i/20|0)*.2); G.update(1/60);} console.log('INFO dirt',d0,G.dirt); }
+G.render(); G.render(); console.log('INFO ok'); }catch(e){console.error(e.stack||e)} document.title='READY';
+</script>

@@ -1,0 +1,6 @@
+<!DOCTYPE html><meta charset=utf-8><style>body{margin:0;background:#000}canvas{display:block}</style><script type="importmap">{"imports":{"three":"../vendor/three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three'; import {Stage} from '../js/stage.js'; import {venue} from '../js/venues.js';
+const Q=new URLSearchParams(location.search); try{ const st=new Stage(document.body,Q.get('q')||'high'); window.st=st; await st.loadWorld(venue(Q.get('v')),Q.get('w')||'sun',()=>{}); 
+const P=st.W.path,i=+(Q.get('i')||20),h=+(Q.get('h')||2.2),b=+(Q.get('b')||0),n=P.n; const lx=(i+14)%n; st.cam.position.set(P.X[i]-P.TZ[i]*b,Math.max(P.Y[i],st.W.heightAt(P.X[i]-P.TZ[i]*b,P.Z[i]+P.TX[i]*b))+h,P.Z[i]+P.TX[i]*b); st.cam.lookAt(P.X[lx],P.Y[lx]+1.2,P.Z[lx]); st.focus.set(P.X[(i+6)%n],P.Y[(i+6)%n],P.Z[(i+6)%n]); const t=performance.now(); st.render(.016); st.render(.016); document.title='READY'; }catch(e){ console.error(e.stack||e); document.title='READY'; }
+</script>

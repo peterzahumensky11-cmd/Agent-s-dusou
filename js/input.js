@@ -1,0 +1,16 @@
+// Klávesnica, gamepad a dotyk → jednotný stav ovládania.
+import { clamp } from './util.js';
+export class Input {
+  constructor() { this.k = {}; this.t = { steer: 0, lean: 0, thr: 0, brk: 0 }; this.on = {}; this.pad = {}; this.touch = matchMedia('(pointer: coarse)').matches; this.st = 0;
+    const used = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space']; addEventListener('keydown', e => { if (e.target.matches?.('input,textarea,select')) return; if (this.active && used.includes(e.code)) e.preventDefault(); if (e.repeat) return; this.k[e.code] = 1; this.fire(e.code); }); addEventListener('keyup', e => { this.k[e.code] = 0; }); addEventListener('blur', () => { this.k = {}; }); }
+  fire(c) { const m = { KeyR: 'reset', KeyC: 'cam', Escape: 'pause', KeyP: 'pause', Enter: 'skip', KeyH: 'horn' }[c]; if (m) this.on[m]?.(); }
+  bindTouch(el) { // ľavá časť: riadenie a váha, vpravo: plyn a brzda
+    const st = el.querySelector('#t-stick'), nub = st.querySelector('i'); let id = null, r = null; const mv = e => { const x = clamp((e.clientX - r.left - r.width / 2) / (r.width * .38), -1, 1), y = clamp((e.clientY - r.top - r.height / 2) / (r.height * .40), -1, 1); this.t.steer = Math.abs(x) < .06 ? 0 : Math.sign(x) * Math.pow(Math.abs(x), 1.35); this.t.lean = Math.abs(y) < .35 ? 0 : (y - Math.sign(y) * .35) / .65; nub.style.transform = `translate(${x * 42}px,${y * 42}px)`; };
+    st.addEventListener('pointerdown', e => { id = e.pointerId; r = st.getBoundingClientRect(); st.setPointerCapture(id); mv(e); e.preventDefault(); }); st.addEventListener('pointermove', e => { if (e.pointerId === id) mv(e); }); const end = e => { if (e.pointerId !== id) return; id = null; this.t.steer = this.t.lean = 0; nub.style.transform = ''; }; st.addEventListener('pointerup', end); st.addEventListener('pointercancel', end);
+    for (const [s, k] of [['#t-thr', 'thr'], ['#t-brk', 'brk']]) { const b = el.querySelector(s); const dn = e => { this.t[k] = 1; b.classList.add('on'); b.setPointerCapture(e.pointerId); e.preventDefault(); }, up = () => { this.t[k] = 0; b.classList.remove('on'); }; b.addEventListener('pointerdown', dn); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); } }
+  read(o, dt) {
+    const k = this.k, t = this.t; let s = (k.ArrowRight || k.KeyD ? 1 : 0) - (k.ArrowLeft || k.KeyA ? 1 : 0), th = k.ArrowUp || k.KeyW ? 1 : 0, br = k.ArrowDown || k.KeyS ? 1 : 0, ln = (k.Space || k.KeyE ? 1 : 0) - (k.ShiftLeft || k.ShiftRight || k.KeyQ ? 1 : 0); this.st += clamp(s - this.st, -dt * (s ? 4.2 : 7), dt * (s ? 4.2 : 7)); s = this.st;
+    let g = null; try { g = navigator.getGamepads?.()[0]; } catch { } if (g) { const dz = v => Math.abs(v) < .12 ? 0 : v, b = i => g.buttons[i]?.value || 0; const gs = dz(g.axes[0] || 0); if (gs) s = gs; th = Math.max(th, b(7)); br = Math.max(br, b(6)); const gl = dz(g.axes[3] || 0) || dz(g.axes[1] || 0) * .8; if (gl) ln = gl; for (const [i, n] of [[3, 'cam'], [1, 'reset'], [9, 'pause'], [0, 'skip']]) { if (b(i) > .5 && !this.pad[i]) this.on[n]?.(); this.pad[i] = b(i) > .5; } }
+    o.steer = clamp(s + t.steer, -1, 1); o.thr = Math.max(th, t.thr); o.brk = Math.max(br, t.brk); o.lean = clamp(ln + t.lean, -1, 1); return o;
+  }
+}

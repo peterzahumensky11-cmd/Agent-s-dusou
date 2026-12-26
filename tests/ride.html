@@ -1,0 +1,17 @@
+<!DOCTYPE html><meta charset=utf-8><style>body{margin:0;background:#777}canvas{display:block}</style><link rel=stylesheet href="../css/fonts.css"><script type="importmap">{"imports":{"three":"../vendor/three.module.min.js"}}</script>
+<script type="module">
+// ?v=trať&w=počasie&s=sekundy jazdy&b=stroj&cam=0-3&crash=1&free=1&q=kvalita&cls=trieda&intro=1
+import {Stage} from '../js/stage.js'; import {Session} from '../js/session.js'; import {venue} from '../js/venues.js'; import * as SV from '../js/save.js'; import {Driver} from '../js/ai.js'; import {defaultRider} from '../js/rider.js'; import {rng} from '../js/util.js';
+const Q=new URLSearchParams(location.search),g=(k,d)=>Q.get(k)??d; try{ await document.fonts.load('800 40px "Saira Condensed"').catch(()=>{});
+const st=new Stage(document.body,g('q','medium')),v=venue(g('v','loket')),b=SV.newBike(g('b',v.disc==='mx'?'KTM-450SXF':'KTM-300EXC')); const car=b.model.startsWith('car');
+let F=SV.rivals(v.disc==='free'?'en':v.disc,g('cls','narod')); if(car) F=F.map((f,i)=>({...f,model:['car-buggy','car-pickup','car-rally'][i%3]}));
+const s=new Session(st,{venue:v,weather:g('w',v.w||'sun'),race:!Q.get('free'),laps:+g('laps',2),frac:+g('frac',.5),field:F,bike:b,me:{...defaultRider(),name:'TEST',num:27},assist:.6,mechSave:0,car,cam:+g('cam',0),rnd:1});
+const t0=performance.now(); await s.build(()=>{},()=>Promise.resolve()); const tb=performance.now()-t0;
+if(!Q.get('intro')){ s.start(); const d=new Driver(s.me.b,+g('sk',.9),rng(5)); const inp={read(o,dt){ if(s.phase==='race') d.think(dt,s.list.map(e=>e.b)); return o; }};
+ let T=+g('s',0)+4.2; const t1=performance.now(); let n=0; while(T>0){ T-=1/60; s.update(1/60,inp); n++; if(Q.get('crash')&&T<1.1&&!s._c){s._c=1; s.me.b.doCrash('test');} if(s.over)break; } const tu=(performance.now()-t1)/n;
+ if(Q.get('lean')) s.me.b.in.lean=1; console.log('INFO',v.id,'build',tb|0,'ms upd',tu.toFixed(2),'ms pos',s.order().findIndex(e=>e.me)+1,'dist',s.me.b.dist|0,'kmh',(s.me.b.speed*3.6)|0,'t',s.t.toFixed(1),'over',s.over); if(s.over) console.log('INFO res',JSON.stringify(s.results().slice(0,4).map(r=>[r.name,+r.time.toFixed(1),r.best&&+r.best.toFixed(1)])),JSON.stringify(s.me.b.c)); }
+else for(let i=0;i<60*+g('s',2);i++) s.update(1/60,{read:o=>o});
+st.render(.016); st.render(.016); st.r.info.autoReset=false; st.r.info.reset(); st.render(.016); console.log('INFO',v.id,st.qk,'calls',st.r.info.render.calls,'tri',st.r.info.render.triangles);
+if(Q.get('tri')){ const L={}; st.scene.traverseVisible(o=>{ if(!o.geometry)return; const g=o.geometry, t=(g.index?g.index.count:g.attributes.position?.count||0)/3*(o.isInstancedMesh?o.count:g.isInstancedBufferGeometry?g.instanceCount:1), k=(o.material.name||o.material.customProgramCacheKey?.().slice(-24)||o.type)+(o.castShadow?' S':''); (L[k]||=[0,0]); L[k][0]+=t; L[k][1]++; }); console.log('INFO',v.id,st.qk,JSON.stringify(Object.entries(L).sort((a,b)=>b[1][0]-a[1][0]).slice(0,12).map(([k,q])=>[k,q[0]|0,q[1]]))); }
+}catch(e){console.error(e.stack||e)} document.title='READY';
+</script>

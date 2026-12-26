@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<title>Blato: motokros a enduro</title>
+<meta name="claude:search" content="Blato je 3D motorkárska hra v prehliadači. Jazdí sa motokros, enduro a cross country na 23 tratiach, na motorkách aj v autách. Stroj sa po pretekoch umýva, opravuje a ladí za vyhrané peniaze, dá sa obliecť jazdec, najať mechanik a založiť vlastný tím.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17191c">
+<link rel="stylesheet" href="./css/fonts.css">
+<link rel="stylesheet" href="./css/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<div id="view"></div>
+<div id="ui" hidden>
+  <header id="top"></header>
+  <main id="panel" tabindex="-1"></main>
+</div>
+<div id="hud" hidden></div>
+<div id="touch" hidden>
+  <div id="t-stick" aria-label="Riadenie a váha"><b>váha dopredu</b><i></i><b>váha dozadu</b></div>
+  <div id="t-brk">Brzda</div>
+  <div id="t-thr">Plyn</div>
+</div>
+<div id="load"><div class="ld"><strong>Blato</strong><p id="ld-t">Otváram dielňu</p><div class="bar"><i id="ld-b"></i></div><p id="ld-h"></p></div></div>
+<div id="modal" hidden></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="./js/main.js"></script>
+<noscript>Hra potrebuje zapnutý JavaScript.</noscript>
+</body>
+</html>

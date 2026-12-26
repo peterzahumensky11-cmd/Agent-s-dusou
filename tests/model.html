@@ -1,0 +1,12 @@
+<!DOCTYPE html><meta charset=utf-8><style>body{margin:0;background:#777}canvas{display:block}</style><link rel=stylesheet href="../css/fonts.css"><script type="importmap">{"imports":{"three":"../vendor/three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three'; import {Stage} from '../js/stage.js'; const Q=new URLSearchParams(location.search); try{ await document.fonts.load('800 40px "Saira Condensed"').catch(()=>{});
+const st=new Stage(document.body,'high'); st.az=+(Q.get('az')||1.1); st.mood('sun','meadow'); const g=new THREE.Mesh(new THREE.CircleGeometry(30,40).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:'#8d8a84',roughness:.9})); g.position.y=-.72; g.receiveShadow=true; st.scene.add(g); st.q={...st.q,shR:4}; Object.assign(st.sun.shadow.camera,{left:-4,right:4,top:4,bottom:-4}); st.sun.shadow.camera.updateProjectionMatrix();
+const [{G}]=[await import('../js/gfx.js')]; G.uShade.value=0;
+const what=Q.get('m')||'bike'; const {BikeModel,Mud}=await import('../js/bike.js'); let obj;
+if(what==='bike'||what==='ride'){ const upg={}; const l=+(Q.get('u')||0); for(const k of ['engine','exhaust','ecu','susp','brakes','wheels','tyres','gearbox']) upg[k]=l; const mud=new Mud(); if(Q.get('mud')) mud.fill(+Q.get('mud')); const b=new BikeModel({model:Q.get('b')||'KTM-450SXF',upg},{mud}); st.scene.add(b.root); b.sync(); obj=b;
+ if(what==='ride'){ const {RiderModel}=await import('../js/rider.js'); const r=new RiderModel({}); st.scene.add(r.root); const p=JSON.parse(Q.get('p')||'{}'); r.pose(b,{lean:0,crouch:.3,steer:0,thr:0,...p},1); } }
+if(what==='car'){ const {CarModel}=await import('../js/car.js'); const c=new CarModel({model:Q.get('b')||'car-pickup',upg:{}},{}); st.scene.add(c.root); c.sync(); g.position.y=-.95+.0; }
+if(what==='van'){ const {vanMesh}=await import('../js/car.js'); const v=vanMesh('#ff6a00','BLATO RACING'); v.position.y=-.72; st.scene.add(v); }
+const a=+(Q.get('a')||.9),d=+(Q.get('d')||2.6),h=+(Q.get('h')||.5),y=+(Q.get('y')||-.1); st.cam.fov=+(Q.get('f')||38); st.resize(); st.cam.position.set(Math.sin(a)*d,h,Math.cos(a)*d); st.cam.lookAt(0,y,+(Q.get('z')||0)); st.focus.set(0,0,0); st.render(.016); st.render(.016); if(obj){let t=0;obj.root.traverse(o=>{if(o.geometry)t+=o.geometry.index.count/3});console.log('INFO tris',t)} }catch(e){console.error(e.stack||e)} document.title='READY';
+</script>
