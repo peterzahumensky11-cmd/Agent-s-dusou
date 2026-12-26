@@ -17,13 +17,13 @@ export function* terrainLayers(S) {
     const blob = (cx, cy, rad, ht, hu) => { const R = Math.ceil(rad); const sx = r.range(.7, 1.3), an = r() * TAU, ca = Math.cos(an), sa = Math.sin(an); for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) { const p = (x * ca + y * sa) * sx, q = (y * ca - x * sa) / sx, d = (p * p + q * q) / (rad * rad); if (d < 1) { const I = wrap(cy + y) * S + wrap(cx + x), v = ht * Math.sqrt(1 - d); if (v > stamp[I]) { stamp[I] = v; hue[I] = hu; } } } };
     const blade = (cx, cy, len, w, ht, hu, bend = .4) => { let a = r() * TAU; for (let i = 0; i < len; i++) { a += bend * (r() - .5) * .25; cx += Math.cos(a); cy += Math.sin(a); for (let k = 0; k < w; k++) { const I = wrap(cy + k) * S + wrap(cx), v = ht * (1 - Math.abs(i / len - .4)); if (v > stamp[I]) { stamp[I] = v; hue[I] = hu; } } } };
     if (L === 0) for (let i = 0; i < 9500; i++) blade(r() * S, r() * S, r.range(10, 34) * u, Math.max(1, 1.6 * u), r.range(.3, 1), r());
-    if (L === 1) for (let i = 0; i < 1500; i++) blob(r() * S, r() * S, Math.pow(r(), 3) * 11 * u + 1.2, r.range(.2, .75), r());
+    if (L === 1) for (let i = 0; i < 4200; i++) blob(r() * S, r() * S, Math.pow(r(), 2.6) * 12 * u + 1.4, r.range(.25, .85), r());
     if (L === 2) { for (let i = 0; i < 3300; i++) blob(r() * S, r() * S, r.range(3, 9) * u, r.range(.2, .7), r()); for (let i = 0; i < 1500; i++) blade(r() * S, r() * S, r.range(8, 42) * u, Math.max(1, 1.5 * u), r.range(.4, .95), 1 + r(), .2); }
     if (L === 4) for (let i = 0; i < 5200; i++) blob(r() * S, r() * S, Math.pow(r(), 2.4) * 9 * u + 1.2, r.range(.25, .9), r());
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
       const a = x / S, b = y / S, I = y * S + x; let H, R, Gc, B; const lo = tt(a, b, 4, 3), hi = t(a, b, 32, 3), st = stamp[I], hu = hue[I];
       if (L === 0) { H = .25 + st * .7 + hi * .15; const k = .35 + st * .75 + lo * .18; R = lerp(.55, .74, hu) * k; Gc = lerp(.62, .68, hu) * k; B = lerp(.38, .42, hu) * k; }
-      else if (L === 1) { const clod = tt(a, b, 14, 5); H = .45 + clod * .6 + hi * .16 + st * .4; const k = .52 + clod * .42 + hi * .22 + (st ? st * .25 : 0); R = Gc = B = k; if (st) { R = lerp(k, .62, .25); B = lerp(k, .66, .25); } }
+      else if (L === 1) { const clod = tt(a, b, 14, 5); H = .45 + clod * .6 + hi * .16 + st * .4; const k = .52 + clod * .42 + hi * .22 + (st ? st * .30 - .04 : -.05); R = Gc = B = k; if (st) { R = lerp(k, .62, .25); B = lerp(k, .66, .25); } }
       else if (L === 2) { H = .3 + st * .6 + lo * .2 + hi * .1; const k = .34 + st * .5 + lo * .2; if (hu > 1) { R = k * .9; Gc = k * .78; B = k * .58; } else { R = lerp(.74, .5, hu) * k * 1.4; Gc = lerp(.52, .5, hu) * k * 1.3; B = lerp(.3, .3, hu) * k * 1.2; } }
       else if (L === 3) { const cr = 1 - Math.abs(tt(a + lo * .06, b + hi * .01, 5, 5)) * 2.1, st2 = tt(a * 1, b, 3, 6); H = .5 + st2 * .6 - smooth(.86, 1, cr) * .4 + hi * .1; const k = .55 + st2 * .42 - smooth(.88, 1, cr) * .3 + hi * .14; R = k * 1.02; Gc = k; B = k * .96; }
       else { H = .3 + st * .7 + hi * .1; const k = .46 + st * .3 + (hu - .5) * .16 * (st > 0) + lo * .12 + hi * .1; R = k * 1.03; Gc = k; B = k * .95; }

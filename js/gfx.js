@@ -82,8 +82,10 @@ export class Post {
     this.fin = m(`uniform sampler2D t,b; uniform vec2 sun; uniform float ray,exp0,sat0,vig,blur,time,bloom,warm,fade,contrast; uniform vec3 rayC;
       vec3 aces(vec3 x){ const mat3 A=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777),B=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602); x=A*x; vec3 a=x*(x+.0245786)-.000090537,c=x*(.983729*x+.4329510)+.238081; return clamp(B*(a/c),0.,1.); }
       float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+      vec3 sm(vec2 u){ vec3 c=min(texture2D(t,u).rgb,vec3(40.)); return c/(1.+c); } float lu(vec3 c){ return dot(c,vec3(.3,.59,.11)); }
+      vec3 fx(vec2 u){ vec2 P=1./vec2(textureSize(t,0)); vec3 M=sm(u); float a=lu(sm(u+vec2(-.5,-.5)*P)),b2=lu(sm(u+vec2(.5,-.5)*P)),c2=lu(sm(u+vec2(-.5,.5)*P)),d=lu(sm(u+vec2(.5,.5)*P)),m=lu(M),lo=min(m,min(min(a,b2),min(c2,d))),hi=max(m,max(max(a,b2),max(c2,d))); vec3 r=M; if(hi-lo>max(.03,hi*.12)){ vec2 g=vec2(-((a+b2)-(c2+d)),(a+c2)-(b2+d)); float k=max((a+b2+c2+d)*.03,.004); g=clamp(g/(min(abs(g.x),abs(g.y))+k),-6.,6.)*P; vec3 A=.5*(sm(u+g*(1./3.-.5))+sm(u+g*(2./3.-.5))),B=A*.5+.25*(sm(u-g*.5)+sm(u+g*.5)); float l=lu(B); r=l<lo||l>hi?A:B; } r=min(r,vec3(.975)); return r/(1.-r); }
       void main(){ vec2 q=vUv-.5; vec3 c;
-        if(blur>.001){ c=vec3(0); float w=0.; float j=hash(vUv*917.+time)*.5; float am=blur*smoothstep(.12,.7,length(q)); for(int i=0;i<7;i++){ float k=(float(i)+j)/7.; c+=min(texture2D(t,.5+q*(1.-am*k)).rgb,vec3(40.)); w+=1.; } c/=w; } else c=texture2D(t,vUv).rgb;
+        if(blur>.001){ c=vec3(0); float w=0.; float j=hash(vUv*917.+time)*.5; float am=blur*smoothstep(.12,.7,length(q)); for(int i=0;i<7;i++){ float k=(float(i)+j)/7.; c+=min(texture2D(t,.5+q*(1.-am*k)).rgb,vec3(40.)); w+=1.; } c/=w; } else c=fx(vUv);
         c+=texture2D(b,vUv).rgb*bloom;
         if(ray>.001){ vec2 d=(sun-vUv)/16.; vec2 p=vUv+d*hash(vUv*431.+time); vec3 s=vec3(0); float dc=1.; for(int i=0;i<16;i++){ s+=texture2D(b,p).rgb*dc; dc*=.93; p+=d; } c+=s/16.*ray*rayC; }
         c*=exp0*(1.-vig*dot(q,q)*1.5); c=aces(c*1.22); float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,sat0); c=mix(c,c*c*(3.-2.*c),contrast); c*=mix(vec3(1),vec3(1.035,1.,.955),warm);
@@ -106,7 +108,7 @@ export class Post {
   }
 }
 export const QUALITY = {
-  low:    { name: 'Nízka', px: .75, msaa: 0, shadow: 1024, shR: 34, grass: .15, near: 34, far: 260, rays: false, tex: 256, ai: 7, crowd: .4, parts: .5, shEvery: 2 },
-  medium: { name: 'Stredná', px: 1, msaa: 2, shadow: 2048, shR: 46, grass: .4, near: 50, far: 420, rays: true, tex: 512, ai: 9, crowd: .7, parts: .8, shEvery: 1 },
-  high:   { name: 'Vysoká', px: 1.5, msaa: 4, shadow: 4096, shR: 62, grass: 1, near: 72, far: 700, rays: true, tex: 512, ai: 11, crowd: 1, parts: 1, shEvery: 1 },
+  low:    { name: 'Nízka', dpr: 1.4, msaa: 2, shadow: 1024, shR: 30, grass: .3, near: 38, far: 320, rays: false, tex: 512, ai: 7, crowd: .5, parts: .6, shEvery: 2 },
+  medium: { name: 'Stredná', dpr: 1.75, msaa: 4, shadow: 2048, shR: 44, grass: .6, near: 52, far: 460, rays: true, tex: 512, ai: 9, crowd: .8, parts: .85, shEvery: 1 },
+  high:   { name: 'Vysoká', dpr: 2, msaa: 4, shadow: 4096, shR: 62, grass: 1, near: 72, far: 700, rays: true, tex: 512, ai: 11, crowd: 1, parts: 1, shEvery: 1 },
 };

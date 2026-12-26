@@ -51,8 +51,12 @@ export class Terrain {
         // vlhká, uježdená hlina v koľajach a sypký okraj
         alb*=1.-rut*.34; alb*=1.+groove*.22; float bermE=smoothstep(-1.6,-.2,mp.r)*trk; alb*=1.+bermE*.16; ao*=1.-rut*.25;
         float W0=clamp(uWet*(.55+.45*trk)+wet*.8,0.,1.); float pud=W0*trk*smoothstep(.55,.75,rut*.7+m2*.55)*step(slope,.06); if(uSnow>.5){ alb=mix(alb,vec3(.86,.91,.97)*(.8+.3*c[0].a),(1.-trk*.55)*(1.-smoothstep(.25,.42,slope))*.85); W0*=.3; }
-        alb*=mix(1.,.55,W0); alb=mix(alb,uTint[1]*.13,pud*.8); dn*=1.-pud; gRough=mix(mix(.97,.62,W0),.06,pud); gAO=ao*(1.-forest*.42);
-        vec3 nG=normalize(vec3(N0.x-dn.x*.9+ (rut*0.),N0.y,N0.z-dn.y*.9)); nG.xz+=vec2(dFdx(rut),dFdy(rut))*0.; gTN=normalize((viewMatrix*vec4(nG,0.)).xyz); diffuseColor.rgb=max(alb,vec3(.004));`,
+        alb*=mix(1.,.55,W0); alb=mix(alb,uTint[1]*.13,pud*.8); dn*=1.-pud;
+        // jemný detail zblízka: hrudky, kamienky, steblá
+        float nd=1.-smoothstep(5.,20.,dist); if(nd>.01){ float li=trk>.5?1.:(w[3]>=mx-.01?3.:(w[0]>=mx-.01?0.:2.)); vec2 u3=mat2(.6,.8,-.8,.6)*p*1.55; vec4 f=texture(tA,vec3(u3,li)); vec3 fn=texture(tR,vec3(u3,li)).rgb; alb*=mix(1.,.42+f.a*1.12,nd*.75); dn+=(fn.xy*2.-1.)*nd*.8; ao*=mix(1.,fn.z,nd*.6); }
+        gRough=mix(mix(.97,.62,W0),.06,pud); gAO=ao*(1.-forest*.42);
+        vec3 nG=normalize(vec3(N0.x-dn.x*1.35,N0.y,N0.z-dn.y*1.35));
+        float bh=(-rut*.13+groove*.07+(c[1].a-.5)*trk*.05)*(1.-smoothstep(22.,60.,dist)); vec3 dpx=dFdx(vWPos),dpy=dFdy(vWPos),r1=cross(dpy,nG),r2=cross(nG,dpx); float det=dot(dpx,r1); vec3 gr=sign(det)*(dFdx(bh)*r1+dFdy(bh)*r2); nG=normalize(abs(det)*nG-clamp(gr,-abs(det)*.9,abs(det)*.9)); gTN=normalize((viewMatrix*vec4(nG,0.)).xyz); diffuseColor.rgb=max(alb,vec3(.004));`,
       fRough: 'roughnessFactor=gRough;', fNormal: 'normal=gTN;',
       fLight: 'float cn=mix(1.,nb.a,smoothstep(34.,58.,distance(vWPos.xz,uFocus.xz))); directLight.color*=nb.b*cn;',
       fAO: 'reflectedLight.indirectDiffuse*=gAO; reflectedLight.indirectSpecular*=gAO*gAO;',

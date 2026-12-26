@@ -1,7 +1,8 @@
 // Fyzika motorky (odpruženie, trakcia, let, pády) a auta (4 kolesá na lúčoch). Bez DOM, krok 1/120 s.
 import { clamp, sat, lerp, smooth, wrapA, hyp } from './util.js';
 import { WEATHER } from './venues.js';
-const G = 9.81, OFF = [-.34, -.2, 0, .2, .34];
+const G = 9.81, TURN = 1.5, // TURN: koľkonásobok trenia znesie motorka v zákrute (koľaje, klopenie, noha dole)
+  OFF = [-.34, -.2, 0, .2, .34];
 
 export const PARTS = ['engine', 'susp', 'tyres', 'brakes', 'chain', 'plastics', 'wheels'];
 export const freshCond = () => Object.fromEntries(PARTS.map(p => [p, 1]));
@@ -49,12 +50,15 @@ class Vehicle {
 export class Bike extends Vehicle {
   constructor(W, st, c) { super(W, st, c); this.sus = [0, 0]; this.wrot = [0, 0]; this.susV = [0, 0]; this.con = [0, 0]; this.gn = { x: 0, y: 1, z: 0 }; this.R = .35; this.travel = .31; this.relLand = 0; }
   reset() { this.sus = [.08, .08]; }
+  hold(I) { // pustené riadenie: motorka sa sama zrovná so smerom trate
+    if (this.ai || !this.assist || Math.abs(I.steer) > .15 || this.surf.off > .5 || this.idx < 0 || this.vt < 3) return 0; const P = this.W.path, i = (this.idx + 3) % P.n, e = wrapA(Math.atan2(P.TX[i], P.TZ[i]) - this.yaw); return Math.abs(e) < .6 ? clamp(e * 1.6, -.5, .5) * Math.min(1, this.assist) : 0;
+  }
   wheelGround(x, z, fx, fz, y) { let b = -1e9; const W = this.W; for (let k = 0; k < 5; k++) { const o = OFF[k], h = W.groundAt(x + fx * o, z + fz * o, y) + Math.sqrt(this.R * this.R - o * o); if (h > b) b = h; } return b; }
   step(dt) {
     const { p, v, W, st, c } = this, I = this.in; if (this.crash > 0) return this.stepCrash(dt);
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), sp = Math.sin(this.pitch), cp = Math.cos(this.pitch);
     const f = [sy * cp, sp, cy * cp], u = [-sy * sp, cp, -cy * sp], rx = -cy, rz = sy;
-    const m = st.mass; v.y -= G * dt; let load = 0, nx = 0, ny = 0, nz = 0, vn0 = 0; const Fz = [0, 0], wasAir = this.air;
+    if (I.brk > .3 && !this.ai) I.thr = 0; const m = st.mass; v.y -= G * dt; let load = 0, nx = 0, ny = 0, nz = 0, vn0 = 0; const Fz = [0, 0], wasAir = this.air;
     if ((this.tick = (this.tick | 0) + 1) % 4 === 1) this.surface();
     let pt = 0; const leanT = Math.abs(I.lean) > .05 || this.ai || this.air > 0 ? I.lean : sat(this.assist * 1.7) * ((this.slope || 0) > .22 ? -.7 : (this.slope || 0) < -.28 ? .7 : 0); this.leanS = (this.leanS || 0) + (leanT - (this.leanS || 0)) * Math.min(1, dt * 7);
     for (let i = 0; i < 2; i++) {
@@ -80,20 +84,20 @@ export class Bike extends Vehicle {
       let vt = v.x * tx + v.y * ty + v.z * tz, vl = v.x * sx + v.y * syy + v.z * sz;
       const mu = this.surf.mu * st.grip * (.8 + .2 * c.tyres), hf = Fz[1], hr = Fz[0];
       // pohon
-      let drive = 0, spin = 0; if (I.thr > .02) { let F = this.engine(dt, Math.max(Math.abs(vt), this.spin * .5), I.thr); const cap = hr > 0 ? mu * (hr * .5 + load * .5) * 1.12 * (this.ai || slope < .2 ? 1 : 1 + .3 * sat(this.assist * 1.3)) : 0; if (F > cap) { spin = clamp((F - cap) / (m * 2.2), 0, 6); F = cap * (1 - .02 * spin); } drive = hr > 0 ? F : 0; if (hr <= 0) spin = 6 * I.thr; } else { this.engine(dt, Math.abs(vt), 0); drive = -Math.min(hr * .3, 90) * Math.sign(vt) * sat(Math.abs(vt)); }
+      let drive = 0, spin = 0; if (I.thr > .02) { let F = this.engine(dt, Math.max(Math.abs(vt), this.spin * .5), I.thr); const cap = hr > 0 ? mu * (hr * .5 + load * .5) * 1.12 * (this.ai || slope < .2 ? 1 : 1 + .3 * sat(this.assist * 1.3)) : 0; if (F > cap) { spin = clamp((F - cap) / (m * 2.2), 0, 6); F = cap * (1 - .02 * spin); } drive = hr > 0 ? F : 0; if (hr <= 0) spin = 6 * I.thr; } else { this.engine(dt, Math.abs(vt), 0); drive = -Math.min(hr * .4, m * 2.2) * Math.sign(vt) * sat(Math.abs(vt)); }
       this.spin += ((Math.abs(vt) + spin) - this.spin) * Math.min(1, dt * 12); this.slipR = spin;
       // brzdy
-      let br = 0; if (I.brk > .02) { if (vt > .4) br = Math.min(I.brk * st.brake * (.55 + .45 * c.brakes) * m * 10, mu * (hf * .95 + hr * .7)); else if (I.thr < .1 && slope < .35) br = clamp(m * 2.6 * I.brk * sat((vt + 2.4) / 1.5), 0, 900); }
+      let br = 0; if (I.brk > .02) { if (vt > .4) br = Math.min(I.brk * st.brake * (.55 + .45 * c.brakes) * m * 16, mu * 1.6 * (hf * .95 + hr * .8)); else if (I.thr < .1 && slope < .35) br = clamp(m * 2.6 * I.brk * sat((vt + 2.4) / 1.5), 0, 900); }
       const drag = (this.surf.drag * m * .55 * sat(Math.abs(vt) / 3) + .36 * vt * vt * (I.lean < -.5 ? .85 : 1)) * Math.sign(vt);
       vt += (drive - br - drag) * dt / m; if (Math.abs(vt) < .25 && I.thr < .05 && Math.abs(slope) < .55) vt *= .9;
-      pt += drive * .62 - (br > 0 && vt > 0 ? br * .50 : 0);
+      pt += drive * .62 - (br > 0 && vt > 0 ? br * .30 : 0);
       // bočná priľnavosť + zatáčanie
-      const used = Math.min(1, Math.abs(drive) / (mu * load * .8 + 1)), latMu = mu * (1 - .35 * used * sat(spin / 3)), aMax = latMu * load / m, need = -vl / Math.max(dt, .055), al = clamp(need, -aMax, aMax); vl += al * dt; this.slide += (Math.min(1, Math.abs(vl) / 5) - this.slide) * Math.min(1, dt * 8);
+      const used = Math.min(1, Math.abs(drive) / (mu * load * .8 + 1)), latMu = mu * TURN * (1 - .35 * used * sat(spin / 3)), aMax = latMu * load / m, need = -vl / Math.max(dt, .035), al = clamp(need, -aMax, aMax); vl += al * dt; this.slide += (Math.min(1, Math.abs(vl) / 5) - this.slide) * Math.min(1, dt * 8);
       const vn = v.x * nx + v.y * ny + v.z * nz; v.x = tx * vt + sx * vl + nx * vn; v.y = ty * vt + syy * vl + ny * vn; v.z = tz * vt + sz * vl + nz * vn;
-      const inward = (I.steer > 0 ? 1 : -1) * (nx * rx + nz * rz), latA = G * (mu * .97 + clamp(inward / Math.max(.4, ny), -.5, .9)) * clamp(load / (m * G), .35, 1.6);
-      this.steer += (I.steer - this.steer) * Math.min(1, dt * 9); const sv = Math.max(Math.abs(vt), .01), kMax = Math.min(.5, 1 / (1.9 + sv * .12)), yT = -this.steer * Math.min(sv * kMax, Math.max(2, latA) / sv) * (vt < -.2 ? -1 : 1) * (1 + .35 * sat(spin / 3) * I.thr) * (hf > 0 ? 1 : .35);
-      this.yawR += (yT - this.yawR) * Math.min(1, dt * 9); if (vt > 6 && spin > 1.5) this.yawR += -this.steer * spin * dt * .9;
-      const eq = -Math.atan2(vt * this.yawR, G); this.roll += (clamp(eq, -1.02, 1.02) - this.roll) * Math.min(1, dt * 8.5); // rovnovážny náklon
+      const inward = (I.steer > 0 ? 1 : -1) * (nx * rx + nz * rz), latA = G * (mu * TURN * .97 + clamp(inward / Math.max(.4, ny), -.5, .9)) * clamp(load / (m * G), .35, 1.6);
+      this.steer += (I.steer - this.steer) * Math.min(1, dt * 18); const sv = Math.max(Math.abs(vt), .01), kMax = Math.min(.5, 1 / (1.9 + sv * .10)), yT = -this.steer * Math.min(sv * kMax, Math.max(2, latA) / sv) * (vt < -.2 ? -1 : 1) * (1 + .35 * sat(spin / 3) * I.thr) * (1 + .3 * I.brk * sat(vt / 5)) * (hf > 0 ? 1 : .6) + this.hold(I);
+      this.yawR += (yT - this.yawR) * Math.min(1, dt * 16); if (vt > 6 && spin > 1.5) this.yawR += -this.steer * spin * dt * .9;
+      const eq = -Math.atan2(vt * this.yawR, G); this.roll += (clamp(eq, -1.0, 1.0) - this.roll) * Math.min(1, dt * 11); // rovnovážny náklon
       // naklonenie jazdca, obmedzenie prevrátenia cez zadné koleso
       const rel = this.pitch - slope; pt += this.leanS * (this.leanS > 0 ? 330 : 260) * sat(.4 + Math.abs(vt) / 5) + (I.thr > .6 && this.leanS > .4 && rel < .55 ? 190 : 0);
       if (rel > .3) pt -= (rel - .3) * (900 + 2600 * this.assist) + this.pitR * 60; if (rel < -.25) pt -= (rel + .25) * 2600; this.wheelie = hf <= 0 && hr > 0 && vt > 3 ? this.wheelie + dt : 0;
@@ -109,7 +113,7 @@ export class Bike extends Vehicle {
       const t = clamp(this.tof || .5, .05, 1.2), gx = p.x + v.x * t, gz = p.z + v.z * t, e = .9, sx = v.x / (vh + .1), sz = v.z / (vh + .1); if (this.tick % 6 === 0) { let q = .05; for (; q < 2.4; q += .07) if (p.y + v.y * q - 4.9 * q * q - .7 < W.heightAt(p.x + v.x * q, p.z + v.z * q)) break; this.tof = q; this.ls = Math.atan2(W.heightAt(gx + sx * e, gz + sz * e) - W.heightAt(gx - sx * e, gz - sz * e), 2 * e); }
       const auto = clamp((this.ls || 0) + .05, -.75, .6), man = I.lean * 2.6 + (I.thr - .35) * .35 - I.brk * .9;
       this.pitR += ((man + (auto - this.pitch) * (2.6 * this.assist) * (1 - Math.abs(I.lean) * .85)) - this.pitR) * Math.min(1, dt * 5);
-      this.yawR += (-this.steer * 1.9 - da * 5.5 - this.yawR) * Math.min(1, dt * 4.5); const rt = clamp(this.steer * 1.05, -1.2, 1.2) * smooth(.05, .4, this.tof || 0); this.roll += (rt - this.roll) * Math.min(1, dt * 5);
+      if (this.air > .22) this.yawR += (-this.steer * 1.9 - da * 5.5 - this.yawR) * Math.min(1, dt * 4.5); const rt = clamp(this.steer * 1.05, -1.2, 1.2) * smooth(.05, .4, this.tof || 0); if (this.air > .22) this.roll += (rt - this.roll) * Math.min(1, dt * 5);
       this.engine(dt, this.spin, I.thr); this.spin += (I.thr * st.gears[this.gear - 1] * 1.05 + (1 - I.thr) * this.spin * .99 - this.spin) * Math.min(1, dt * 4); if (I.brk > .5) this.spin *= 1 - dt * 6; this.slipR = 0;
       const d = 1 - .0016 * hyp(vh, v.y) * dt; v.x *= d; v.z *= d; this.wheelie = 0; if (this.air > .12) this.con[0] = this.con[1] = 0;
     }
@@ -130,7 +134,7 @@ export class Bike extends Vehicle {
   land(vn, slope, air) {
     const imp = -vn, rel = this.pitch - slope, hd = Math.atan2(this.v.x, this.v.z), cross = hyp(this.v.x, this.v.z) > 5 ? Math.abs(wrapA(this.yaw - hd)) : 0; this.lastLand = { imp, rel, air };
     this.ev.push(imp > 5 ? 'landhard' : 'land'); if (imp > 6) { this.hurt('susp', (imp - 5) * .003 / this.st.susp); this.hurt('wheels', (imp - 5) * .002); } this.shake = Math.min(1, imp / 11);
-    const tol = this.ai ? 1.4 : 1; if (Math.abs(rel) > .95 * tol || imp > (12.5 + 2.5 * this.st.susp) * tol || Math.abs(this.roll) > .95 * tol || cross > .95 * tol) this.doCrash('land');
+    const tol = this.ai ? 1.4 : 1; if (Math.abs(rel) > .95 * tol || imp > (12.5 + 2.5 * this.st.susp) * tol || Math.abs(this.roll) > 1.2 * tol || cross > .95 * tol) this.doCrash('land');
     else this.pitR *= .35;
   }
   doCrash(why) {
@@ -171,7 +175,7 @@ export class Car extends Vehicle {
       const rx = ax - Y[0] * (this.travel - xc) - nx * this.R, ry = ay - Y[1] * (this.travel - xc) - ny * this.R, rz = az - Y[2] * (this.travel - xc) - nz * this.R, cx = v.x + w[1] * rz - w[2] * ry, cy = v.y + w[2] * rx - w[0] * rz, cz = v.z + w[0] * ry - w[1] * rx, vn = cx * nx + cy * ny + cz * nz;
       if (vn < imp) imp = vn; const k = m * 13, d = m * 1.35 * st.susp * (.7 + .3 * c.susp); let N = k * xc * (1 + xc) - vn * d; if (xx > this.travel) { N += (xx - this.travel) * m * 160; if (xx > this.travel + .15) p.y += (xx - this.travel - .15) * .3; } N = clamp(N, 0, m * 40);
       let fx = Z[0], fy = Z[1], fz = Z[2]; if (i < 2) { fx = Z[0] * cs + X[0] * ss; fy = Z[1] * cs + X[1] * ss; fz = Z[2] * cs + X[2] * ss; } const dn = fx * nx + fy * ny + fz * nz; fx -= nx * dn; fy -= ny * dn; fz -= nz * dn; const fl = 1 / Math.sqrt(fx * fx + fy * fy + fz * fz); fx *= fl; fy *= fl; fz *= fl; const sx = ny * fz - nz * fy, sy = nz * fx - nx * fz, sz = nx * fy - ny * fx, vl = cx * sx + cy * sy + cz * sz, vf = cx * fx + cy * fy + cz * fz;
-      const mu = this.surf.mu * st.grip * 1.08 * (.8 + .2 * c.tyres), cap = mu * N; let lo = drive * (st.rwd ? (i > 1 ? .5 : 0) : .25); if (rev) lo -= m * 1.1 * I.brk * sat((vt + 7) / 4) * on; else if (I.brk > .02) lo -= Math.sign(vf) * Math.min(1, Math.abs(vf)) * I.brk * st.brake * m * 2.5 * (.55 + .45 * c.brakes); if (I.lean < -.5 && i > 1) lo -= Math.sign(vf) * cap * .8 * sat(Math.abs(vf)); lo -= Math.sign(vf) * this.surf.drag * m * .13 * sat(Math.abs(vf) / 2);
+      const mu = this.surf.mu * st.grip * 1.45 * (.8 + .2 * c.tyres), cap = mu * N; let lo = drive * (st.rwd ? (i > 1 ? .5 : 0) : .25); if (rev) lo -= m * 1.1 * I.brk * sat((vt + 7) / 4) * on; else if (I.brk > .02) lo -= Math.sign(vf) * Math.min(1, Math.abs(vf)) * I.brk * st.brake * m * 4.4 * (.55 + .45 * c.brakes); if (I.lean < -.5 && i > 1) lo -= Math.sign(vf) * cap * .8 * sat(Math.abs(vf)); lo -= Math.sign(vf) * this.surf.drag * m * .13 * sat(Math.abs(vf) / 2);
       if (I.thr < .05 && I.brk < .05 && Math.abs(vf) < .6) lo -= vf * m * .9; let la = -vl * m * 2.6; const t = Math.sqrt(lo * lo + la * la); if (t > cap) { const r = cap / t; if (Math.abs(lo) > cap) sp = Math.max(sp, Math.min(6, (Math.abs(lo) - cap) / (m * .8))); lo *= r; la *= r; slide = Math.max(slide, Math.min(1, Math.abs(vl) / 5)); }
       const qx = nx * N + fx * lo + sx * la, qy = ny * N + fy * lo + sy * la, qz = nz * N + fz * lo + sz * la; Fx += qx; Fy += qy; Fz += qz; const hy = ry * .55, hhx = rx, hhz = rz; Tx += hy * qz - hhz * qy; Ty += hhz * qx - hhx * qz; Tz += hhx * qy - hy * qx; this.wrot[i] += vf / this.R * dt + sp * dt * 2;
     }

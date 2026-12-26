@@ -6,7 +6,7 @@ const Q=new URLSearchParams(location.search),g=(k,d)=>Q.get(k)??d; try{ await do
 const st=new Stage(document.body,g('q','medium')),v=venue(g('v','loket')),b=SV.newBike(g('b',v.disc==='mx'?'KTM-450SXF':'KTM-300EXC')); const car=b.model.startsWith('car');
 let F=SV.rivals(v.disc==='free'?'en':v.disc,g('cls','narod')); if(car) F=F.map((f,i)=>({...f,model:['car-buggy','car-pickup','car-rally'][i%3]}));
 const s=new Session(st,{venue:v,weather:g('w',v.w||'sun'),race:!Q.get('free'),laps:+g('laps',2),frac:+g('frac',.5),field:F,bike:b,me:{...defaultRider(),name:'TEST',num:27},assist:.6,mechSave:0,car,cam:+g('cam',0),rnd:1});
-const t0=performance.now(); await s.build(()=>{},()=>Promise.resolve()); const tb=performance.now()-t0;
+const t0=performance.now(); if(Q.get('rs')){st.rs=+Q.get('rs');st.resize();} await s.build(()=>{},()=>Promise.resolve()); const tb=performance.now()-t0;
 if(!Q.get('intro')){ s.start(); const d=new Driver(s.me.b,+g('sk',.9),rng(5)); const inp={read(o,dt){ if(s.phase==='race') d.think(dt,s.list.map(e=>e.b)); return o; }};
  let T=+g('s',0)+4.2; const t1=performance.now(); let n=0; while(T>0){ T-=1/60; s.update(1/60,inp); n++; if(Q.get('crash')&&T<1.1&&!s._c){s._c=1; s.me.b.doCrash('test');} if(s.over)break; } const tu=(performance.now()-t1)/n;
  if(Q.get('lean')) s.me.b.in.lean=1; console.log('INFO',v.id,'build',tb|0,'ms upd',tu.toFixed(2),'ms pos',s.order().findIndex(e=>e.me)+1,'dist',s.me.b.dist|0,'kmh',(s.me.b.speed*3.6)|0,'t',s.t.toFixed(1),'over',s.over); if(s.over) console.log('INFO res',JSON.stringify(s.results().slice(0,4).map(r=>[r.name,+r.time.toFixed(1),r.best&&+r.best.toFixed(1)])),JSON.stringify(s.me.b.c)); }

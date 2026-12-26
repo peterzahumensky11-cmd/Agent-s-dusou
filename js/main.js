@@ -14,7 +14,7 @@ import { clamp, fmtTime, fmtGap, money } from './util.js';
 const $ = s => document.querySelector(s), wait = () => new Promise(r => setTimeout(r, 0));
 const TIPS = ['Do prudkého výjazdu daj váhu dopredu, inak ideš cez chrbát.', 'Na dopade má byť uhol motorky rovnaký ako rampa. Vtedy tlmiče nebolia.', 'V piesku nepúšťaj plyn, predné koleso sa inak zaborí.', 'Brod prejdi rovno a s plynom. Voda motorku aj trochu umyje.', 'V daždi brzdi skôr a drž sa mimo vyjazdených koľají.', 'Špinavý stroj sa opotrebuje rýchlejšie. Umyť stojí len chvíľu.', 'Vlny jazdi s váhou vzadu a stálym plynom.', 'Čistá jazda bez pádu má vlastnú prémiu.'];
 class App {
-  autoQ() { const s = SV.S.set; if (s.auto) return s.auto; const c = navigator.hardwareConcurrency || 4, m = navigator.deviceMemory || 4, touch = matchMedia('(pointer: coarse)').matches; return touch ? (c >= 6 && m >= 4 ? 'medium' : 'low') : c >= 8 ? 'high' : 'medium'; }
+  autoQ() { const s = SV.S.set; if (s.auto2) return s.auto2; const c = navigator.hardwareConcurrency || 4, m = navigator.deviceMemory || 4, touch = matchMedia('(pointer: coarse)').matches; return touch ? (c >= 6 && m >= 4 ? 'medium' : 'low') : c >= 8 ? 'high' : 'medium'; }
   qk() { const q = SV.S.set.quality; return q === 'auto' ? this.autoQ() : q; }
   quality() { this.stage.rs = 1; this.stage.setQuality(this.qk()); }
   progress(t, f) { $('#ld-t').textContent = t; $('#ld-b').style.width = Math.round(f * 100) + '%'; }
@@ -78,11 +78,11 @@ class App {
   quit() { this.commit(); this.toGarage('home'); } again() { this.commit(); Sound.mute?.(false); this.ride(this.cfg); }
   async toGarage(x) { this.cover('Garáž'); this.progress('Skladám stroj z dodávky', .5); await wait(); await wait(); if (this.ses) { this.ses.dispose(); this.ses = null; } this.paused = false; this.input.active = false; Sound.mute?.(false); $('#hud').hidden = true; $('#touch').hidden = true; this.garage.enter(); this.look(); this.ui.go(x || 'home'); this.progress('Hotovo', 1); this.last = performance.now(); this.cover('', false); }
   loop(t) {
-    requestAnimationFrame(q => this.loop(q)); if (this.dead || this.loading || document.hidden) { this.last = t; return; } const raw = (t - this.last) / 1000, dt = clamp(raw, .001, .05); this.last = t;
+    requestAnimationFrame(q => this.loop(q)); if (this.dead || this.loading || document.hidden) { this.last = t; return; } const raw = (t - this.last) / 1000, dt = clamp(raw, .001, .1); this.last = t;
     if (this.ses) { if (!this.paused) { this.ses.update(dt, this.input); this.tickHud(dt); } else this.input.read({}, 0); this.stage.render(this.paused ? 0 : dt); this.adapt(raw); } else { this.washTick(); this.garage.update(dt); this.garage.render(); }
   }
   adapt(raw) { // automatická kvalita podľa skutočnej rýchlosti
-    if (SV.S.set.quality !== 'auto' || this.paused || raw > .4) return; this.ft += raw; this.fn++; if (this.ft < 3) return; const f = this.fn / this.ft; this.ft = this.fn = 0; const st = this.stage; if (f < 40 && (st.rs || 1) > .56) { st.rs = Math.max(.55, (st.rs || 1) - (f < 25 ? .25 : .13)); st.resize(); } else if (f < 28 && !this.lowered) { const k = { high: 'medium', medium: 'low' }[st.qk]; if (k) { SV.S.set.auto = k; SV.save(); this.lowered = true; } }
+    if (SV.S.set.quality !== 'auto' || this.paused || raw > .4) return; this.ft += raw; this.fn++; if (this.ft < 3) return; const f = this.fn / this.ft; this.ft = this.fn = 0; const st = this.stage; if (f < 33 && (st.rs || 1) > .8) { st.rs = Math.max(.78, (st.rs || 1) - .11); st.resize(); } else if (f < 26 && st.q.shEvery === 1) st.q = { ...st.q, shEvery: 2 }; else if (f < 24 && !this.lowered) { const k = { high: 'medium', medium: 'low' }[st.qk]; if (k) { SV.S.set.auto2 = k; SV.save(); this.lowered = true; } }
   }
 }
 const app = new App(); app.start(); if (/[?&]test/.test(location.search)) window.app = app, app.SV = SV;
