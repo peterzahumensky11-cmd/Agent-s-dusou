@@ -56,7 +56,7 @@ export class Bike extends Vehicle {
     const f = [sy * cp, sp, cy * cp], u = [-sy * sp, cp, -cy * sp], rx = -cy, rz = sy;
     const m = st.mass; v.y -= G * dt; let load = 0, nx = 0, ny = 0, nz = 0, vn0 = 0; const Fz = [0, 0], wasAir = this.air;
     if ((this.tick = (this.tick | 0) + 1) % 4 === 1) this.surface();
-    let pt = 0; const leanT = I.lean; this.leanS = (this.leanS || 0) + (leanT - (this.leanS || 0)) * Math.min(1, dt * 7);
+    let pt = 0; const leanT = Math.abs(I.lean) > .05 || this.ai || this.air > 0 ? I.lean : sat(this.assist * 1.7) * ((this.slope || 0) > .22 ? -.7 : (this.slope || 0) < -.28 ? .7 : 0); this.leanS = (this.leanS || 0) + (leanT - (this.leanS || 0)) * Math.min(1, dt * 7);
     for (let i = 0; i < 2; i++) {
       const zo = i ? .74 : -.74, ex = p.x + f[0] * zo - u[0] * .44, ey = p.y + f[1] * zo - u[1] * .44, ez = p.z + f[2] * zo - u[2] * .44;
       const top = this.wheelGround(ex, ez, sy, cy, ey), x = (top - ey) / Math.max(.45, u[1]);
@@ -80,7 +80,7 @@ export class Bike extends Vehicle {
       let vt = v.x * tx + v.y * ty + v.z * tz, vl = v.x * sx + v.y * syy + v.z * sz;
       const mu = this.surf.mu * st.grip * (.8 + .2 * c.tyres), hf = Fz[1], hr = Fz[0];
       // pohon
-      let drive = 0, spin = 0; if (I.thr > .02) { let F = this.engine(dt, Math.max(Math.abs(vt), this.spin * .5), I.thr); const cap = hr > 0 ? mu * (hr * .5 + load * .5) * 1.12 : 0; if (F > cap) { spin = clamp((F - cap) / (m * 2.2), 0, 6); F = cap * (1 - .02 * spin); } drive = hr > 0 ? F : 0; if (hr <= 0) spin = 6 * I.thr; } else { this.engine(dt, Math.abs(vt), 0); drive = -Math.min(hr * .3, 90) * Math.sign(vt) * sat(Math.abs(vt)); }
+      let drive = 0, spin = 0; if (I.thr > .02) { let F = this.engine(dt, Math.max(Math.abs(vt), this.spin * .5), I.thr); const cap = hr > 0 ? mu * (hr * .5 + load * .5) * 1.12 * (this.ai || slope < .2 ? 1 : 1 + .3 * sat(this.assist * 1.3)) : 0; if (F > cap) { spin = clamp((F - cap) / (m * 2.2), 0, 6); F = cap * (1 - .02 * spin); } drive = hr > 0 ? F : 0; if (hr <= 0) spin = 6 * I.thr; } else { this.engine(dt, Math.abs(vt), 0); drive = -Math.min(hr * .3, 90) * Math.sign(vt) * sat(Math.abs(vt)); }
       this.spin += ((Math.abs(vt) + spin) - this.spin) * Math.min(1, dt * 12); this.slipR = spin;
       // brzdy
       let br = 0; if (I.brk > .02) { if (vt > .4) br = Math.min(I.brk * st.brake * (.55 + .45 * c.brakes) * m * 10, mu * (hf * .95 + hr * .7)); else if (I.thr < .1 && slope < .35) br = clamp(m * 2.6 * I.brk * sat((vt + 2.4) / 1.5), 0, 900); }
@@ -124,7 +124,7 @@ export class Bike extends Vehicle {
     const h = W.hit(p.x, p.z, p.y - .3, this.car ? .9 : .34);
     if (h) {
       const dx = p.x - h.x, dz = p.z - h.z, d = hyp(dx, dz) || 1, ux = dx / d, uz = dz / d, vn = v.x * ux + v.z * uz, R = (h.t ? h.r : h.r * .8) + (this.car ? .9 : .34);
-      p.x = h.x + ux * R; p.z = h.z + uz * R; if (vn < 0) { v.x -= ux * vn * 1.25; v.z -= uz * vn * 1.25; const imp = -vn; if (imp > 2) { this.stat.hits++; this.ev.push('hit'); this.hurt('plastics', imp * .012); this.hurt('wheels', imp * .004); this.shake = Math.min(1, imp / 8); if (this.car) this.hurt('engine', imp * .003); } if (!this.car && imp > (this.ai ? 11 : 6.2)) this.doCrash('tree'); else this.yaw += (ux * Math.cos(this.yaw) - uz * Math.sin(this.yaw)) * .25; }
+      p.x = h.x + ux * R; p.z = h.z + uz * R; if (vn < 0) { v.x -= ux * vn * 1.25; v.z -= uz * vn * 1.25; const imp = -vn; if (imp > 2) { this.stat.hits++; this.ev.push('hit'); this.hurt('plastics', imp * .012); this.hurt('wheels', imp * .004); this.shake = Math.min(1, imp / 8); if (this.car) this.hurt('engine', imp * .003); } if (!this.car && imp > (this.ai ? 11 : 6.2 + 5.5 * this.assist)) this.doCrash('tree'); else this.yaw += (ux * Math.cos(this.yaw) - uz * Math.sin(this.yaw)) * .25; }
     }
   }
   land(vn, slope, air) {

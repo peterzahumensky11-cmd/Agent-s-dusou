@@ -1,1 +1,1 @@
-{"name":"enduro-blato","private":true,"type":"module","scripts":{"start":"npx http-server -c-1 -p 8080 .","test":"node tests/sim.mjs"}}
+{"name":"enduro-blato","private":true,"type":"module","scripts":{"start":"npx http-server -c-1 -p 8080 .","test":"node tests/career.mjs && node tests/sim.mjs && node tests/keys.mjs && node tests/play.cjs desktop /tmp/blato"}}
